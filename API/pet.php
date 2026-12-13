@@ -13,7 +13,7 @@ header("Content-Type: application/json; charset=UTF-8");
 function sendJsonResponse($statusCode, $body) {
     http_response_code($statusCode);
     echo json_encode($body, JSON_UNESCAPED_SLASHES);
-    exit;
+    exit();
 }
 
 require_once __DIR__ . "/../Class/Database.php";
@@ -21,37 +21,61 @@ require_once __DIR__ . "/../Class/Pet.php";
 
 $database = new Database();
 $db = $database->getConnection();
-$pet = new Pet($db);
+if (!$db) {
+    sendJsonResponse(500, ["success" => false, "error" => "Database connection failed."]);
+}
 
+$pet = new Pet($db);
 $method = $_SERVER["REQUEST_METHOD"];
 
 try {
     if ($method === "POST") {
-        $data = json_decode(file_get_contents("php://input"));
+        $rawBody = file_get_contents("php://input");
+        $data = json_decode($rawBody);
 
-        if (!empty($data->name) && !empty($data->breed) && isset($data->age) && !empty($data->city)) {
+        if (!is_object($data)) {
+            sendJsonResponse(400, ["success" => false, "error" => "Invalid JSON payload."]);
+        }
+
+        if (
+            !empty($data->name) &&
+            !empty($data->breed) &&
+            isset($data->age) &&
+            $data->age !== '' &&
+            !empty($data->city)
+        ) {
             $type = !empty($data->type) ? $data->type : 'Pet';
             $image = !empty($data->image) ? $data->image : '';
-            $user_id = !empty($data->user_id) ? $data->user_id : null;
+
+            $rawUserId = $data->user_id ?? null;
+            $user_id = null;
+            if ($rawUserId !== null && $rawUserId !== '') {
+                if (!is_int($rawUserId) && !(is_string($rawUserId) && ctype_digit($rawUserId))) {
+                    sendJsonResponse(400, ["success" => false, "error" => "Invalid user_id."]);
+                }
+                $user_id = (int) $rawUserId;
+            }
 
             if ($pet->createPet($data->name, $type, $data->breed, $data->age, $data->city, $image, $user_id)) {
-                sendJsonResponse(200, array("success" => true, "message" => "Pet created successfully."));
+                sendJsonResponse(200, ["success" => true, "message" => "Pet created successfully."]);
             } else {
-                sendJsonResponse(500, array("success" => false, "error" => "Unable to create pet."));
+                sendJsonResponse(500, ["success" => false, "error" => "Unable to create pet."]);
             }
         } else {
-            sendJsonResponse(400, array("success" => false, "error" => "Incomplete data provided."));
+            sendJsonResponse(400, ["success" => false, "error" => "Incomplete data provided."]);
         }
-    } 
-    else if ($method === "GET") {
-        $user_id = isset($_GET['user_id']) ? $_GET['user_id'] : null;
-        if ($user_id) {
-            sendJsonResponse(200, array("success" => true, "data" => $pet->getByUser($user_id)));
+    } else if ($method === "GET") {
+        $user_id = isset($_GET['user_id']) ? trim((string) $_GET['user_id']) : '';
+        if ($user_id !== '') {
+            sendJsonResponse(200, ["success" => true, "data" => $pet->getByUser($user_id)]);
         } else {
-            sendJsonResponse(200, array("success" => true, "data" => []));
+            sendJsonResponse(200, ["success" => true, "data" => []]);
         }
+    } else {
+        sendJsonResponse(405, ["success" => false, "error" => "Method not allowed."]);
     }
 } catch (Throwable $exception) {
-    sendJsonResponse(500, array("success" => false, "error" => "Internal error."));
+    error_log("pet.php error: " . $exception->getMessage());
+    sendJsonResponse(500, ["success" => false, "error" => "Internal error."]);
 }
 ?>
