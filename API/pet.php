@@ -40,6 +40,10 @@ try {
             isset($data->age) && $data->age !== '' && !empty($data->city)
         ) {
             $type = !empty($data->type) ? $data->type : 'Pet';
+            $sex = isset($data->sex) ? trim((string) $data->sex) : 'Unknown';
+            if ($sex === '') {
+                $sex = 'Unknown';
+            }
             $image = !empty($data->image) ? $data->image : '';
             $rawUserId = $data->user_id ?? null;
             $user_id = null;
@@ -49,7 +53,7 @@ try {
                 }
                 $user_id = (int) $rawUserId;
             }
-            if ($pet->createPet($data->name, $type, $data->breed, $data->age, $data->city, $image, $user_id)) {
+            if ($pet->createPet($data->name, $type, $data->breed, $data->age, $data->city, $sex, $image, $user_id)) {
                 sendJsonResponse(200, ["success" => true, "message" => "Pet created successfully."]);
             }
             sendJsonResponse(500, ["success" => false, "error" => "Unable to create pet."]);
