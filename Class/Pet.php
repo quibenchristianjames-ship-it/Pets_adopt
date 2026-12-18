@@ -61,5 +61,23 @@ class Pet {
 
         return $stmt->execute();
     }
+
+    // Delete a pet post (scoped to user_id if provided)
+    public function deletePet($id, $user_id = 0) {
+        $id = (int) $id;
+        $user_id = (int) $user_id;
+        if ($user_id > 0) {
+            $query = "DELETE FROM " . $this->table_name . " WHERE id = :id AND user_id = :user_id";
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+            $stmt->bindParam(":user_id", $user_id, PDO::PARAM_INT);
+        } else {
+            $query = "DELETE FROM " . $this->table_name . " WHERE id = :id";
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        return $stmt->rowCount() > 0;
+    }
 }
 ?>
