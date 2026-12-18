@@ -1,6 +1,6 @@
 <?php
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
+header("Access-Control-Allow-Methods: POST, GET, DELETE, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -12,7 +12,8 @@ header("Content-Type: application/json; charset=UTF-8");
 
 function sendJsonResponse($statusCode, $body) {
     http_response_code($statusCode);
-    echo json_encode($body, JSON_UNESCAPED_SLASHES);
+    $encoded = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    echo $encoded !== false ? $encoded : '{"success":false,"error":"JSON encoding failed."}';
     exit();
 }
 
@@ -30,23 +31,16 @@ $method = $_SERVER["REQUEST_METHOD"];
 
 try {
     if ($method === "POST") {
-        $rawBody = file_get_contents("php://input");
-        $data = json_decode($rawBody);
-
+        $data = json_decode(file_get_contents("php://input"));
         if (!is_object($data)) {
             sendJsonResponse(400, ["success" => false, "error" => "Invalid JSON payload."]);
         }
-
         if (
-            !empty($data->name) &&
-            !empty($data->breed) &&
-            isset($data->age) &&
-            $data->age !== '' &&
-            !empty($data->city)
+            !empty($data->name) && !empty($data->breed) &&
+            isset($data->age) && $data->age !== '' && !empty($data->city)
         ) {
             $type = !empty($data->type) ? $data->type : 'Pet';
             $image = !empty($data->image) ? $data->image : '';
-
             $rawUserId = $data->user_id ?? null;
             $user_id = null;
             if ($rawUserId !== null && $rawUserId !== '') {
@@ -55,22 +49,26 @@ try {
                 }
                 $user_id = (int) $rawUserId;
             }
-
             if ($pet->createPet($data->name, $type, $data->breed, $data->age, $data->city, $image, $user_id)) {
                 sendJsonResponse(200, ["success" => true, "message" => "Pet created successfully."]);
-            } else {
-                sendJsonResponse(500, ["success" => false, "error" => "Unable to create pet."]);
             }
-        } else {
-            sendJsonResponse(400, ["success" => false, "error" => "Incomplete data provided."]);
+            sendJsonResponse(500, ["success" => false, "error" => "Unable to create pet."]);
         }
+        sendJsonResponse(400, ["success" => false, "error" => "Incomplete data provided."]);
     } else if ($method === "GET") {
         $user_id = isset($_GET['user_id']) ? trim((string) $_GET['user_id']) : '';
-        if ($user_id !== '') {
-            sendJsonResponse(200, ["success" => true, "data" => $pet->getByUser($user_id)]);
-        } else {
-            sendJsonResponse(200, ["success" => true, "data" => $pet->getAll()]);
+        $rows = $user_id !== '' ? $pet->getByUser($user_id) : $pet->getAll();
+        sendJsonResponse(200, ["success" => true, "data" => $rows]);
+    } else if ($method === "DELETE") {
+        $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+        $user_id = isset($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+        if ($id <= 0) {
+            sendJsonResponse(400, ["success" => false, "error" => "Missing or invalid pet id."]);
         }
+        if ($pet->deletePet($id, $user_id)) {
+            sendJsonResponse(200, ["success" => true, "message" => "Pet deleted successfully."]);
+        }
+        sendJsonResponse(404, ["success" => false, "error" => "Pet not found."]);
     } else {
         sendJsonResponse(405, ["success" => false, "error" => "Method not allowed."]);
     }
