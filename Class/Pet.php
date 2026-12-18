@@ -7,11 +7,22 @@ class Pet {
         $this->conn = $db;
     }
 
+    // Fetch all pets for the home feed
+    public function getAll() {
+        $query = "SELECT id, name, type, breed, age, city, image, user_id
+                  FROM " . $this->table_name . "
+                  ORDER BY id DESC";
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     // Fetch posts belonging only to a specific user ID
     public function getByUser($user_id) {
         $query = "SELECT id, name, type, breed, age, city, image, user_id
                   FROM " . $this->table_name . "
-                  WHERE user_id = :user_id";
+                  WHERE user_id = :user_id
+                  ORDER BY id DESC";
         $stmt = $this->conn->prepare($query);
         $uid = (int) $user_id;
         $stmt->bindParam(":user_id", $uid, PDO::PARAM_INT);

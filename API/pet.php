@@ -69,7 +69,7 @@ try {
         if ($user_id !== '') {
             sendJsonResponse(200, ["success" => true, "data" => $pet->getByUser($user_id)]);
         } else {
-            sendJsonResponse(200, ["success" => true, "data" => []]);
+            sendJsonResponse(200, ["success" => true, "data" => $pet->getAll()]);
         }
     } else {
         sendJsonResponse(405, ["success" => false, "error" => "Method not allowed."]);
